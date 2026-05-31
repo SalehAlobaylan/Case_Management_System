@@ -8,7 +8,7 @@ import multipart from "@fastify/multipart";
 import staticPlugin from "@fastify/static";
 import path from "path";
 import { env } from "./config/env";
-import { RateLimitError } from "./errors/AppError";
+import { RateLimitError, ForbiddenError } from "./errors/AppError";
 
 // Plugins
 import databasePlugin from "./plugins/database";
@@ -106,6 +106,22 @@ export function buildApp(opts = {}) {
     messagingRetry?.stop();
   });
   app.register(authPlugin);
+
+  // Museum mode (read-only demo): reject every mutating request made with a
+  // `museum`-flagged JWT. Runs as a global preHandler so it executes AFTER each
+  // route's `onRequest: app.authenticate` hook has populated `request.user`.
+  // Unauthenticated routes (login, /auth/museum, public intake) have no
+  // `request.user`, so they are never blocked. This single guard also covers
+  // every AI endpoint, since they are all POST requests.
+  const MUSEUM_WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
+  app.addHook("preHandler", async (request) => {
+    if (request.user?.museum && MUSEUM_WRITE_METHODS.includes(request.method)) {
+      throw new ForbiddenError(
+        "This is a read-only demo. Sign up to create or change data and use AI features."
+      );
+    }
+  });
+
   app.register(errorHandlerPlugin);
   app.register(swaggerPlugin);
   app.register(websocketPlugin);

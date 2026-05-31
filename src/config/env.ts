@@ -34,6 +34,9 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(1),
   JWT_EXPIRES_IN: z.string().default("7d"),
 
+  // Email of the demo account used for read-only "museum mode" sessions.
+  MUSEUM_USER_EMAIL: z.string().email().default("ahmed@alfaisal-law.sa"),
+
   REDIS_HOST: z.string().default("localhost"),
   REDIS_PORT: z.coerce.number().default(6379),
   REDIS_PASSWORD: z.string().optional(),

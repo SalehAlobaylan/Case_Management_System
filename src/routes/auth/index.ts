@@ -10,7 +10,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
-import { registerHandler, loginHandler, getMeHandler, updateMeHandler, logoutHandler } from "./handlers";
+import { registerHandler, loginHandler, museumLoginHandler, getMeHandler, updateMeHandler, logoutHandler } from "./handlers";
 
 const authRoutes: FastifyPluginAsync = async (fastify) => {
   const userResponseSchema = {
@@ -136,6 +136,29 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     loginHandler
+  );
+
+  // POST /api/auth/museum
+  // - Starts a read-only "museum mode" demo session (no credentials required).
+  // - Returns a JWT flagged `museum: true`; all write/AI requests are rejected server-side.
+  fastify.post(
+    "/museum",
+    {
+      schema: {
+        description: "Start a read-only museum/demo session (no credentials required)",
+        tags: ["auth"],
+        response: {
+          200: {
+            type: "object",
+            properties: {
+              user: userResponseSchema,
+              token: { type: "string" },
+            },
+          },
+        },
+      },
+    },
+    museumLoginHandler
   );
 
   // GET /api/auth/me

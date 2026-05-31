@@ -19,6 +19,7 @@ import {
   updateProfileSchema,
 } from "./schemas";
 import { createTokenPayload } from "../../utils/jwt";
+import { env } from "../../config/env";
 
 /*
  * registerHandler
@@ -90,6 +91,42 @@ export async function loginHandler(
       role: user.role,
       organizationId: user.organizationId,
     })
+  );
+
+  return reply.send({
+    user,
+    token,
+  });
+}
+
+/*
+ * museumLoginHandler
+ *
+ * - Starts a read-only "museum mode" demo session with NO credentials required.
+ * - Loads the pre-seeded demo account (`env.MUSEUM_USER_EMAIL`) server-side, so the
+ *   demo identity is never exposed to the client.
+ * - Signs a JWT carrying `museum: true`. The global write-block hook in `app.ts`
+ *   rejects every POST/PUT/PATCH/DELETE made with this token, so no data can be
+ *   mutated and no AI request can be triggered (all AI endpoints are POST).
+ * - Returns `{ user, token }`, matching the shape of `loginHandler`.
+ */
+export async function museumLoginHandler(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const authService = new AuthService(request.server.db);
+  const user = await authService.getMuseumUser(env.MUSEUM_USER_EMAIL);
+
+  const token = request.server.jwt.sign(
+    createTokenPayload(
+      {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        organizationId: user.organizationId,
+      },
+      { museum: true }
+    )
   );
 
   return reply.send({

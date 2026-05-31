@@ -168,6 +168,27 @@ export class AuthService {
   }
 
   /*
+   * getMuseumUser
+   *
+   * - Loads the pre-seeded demo account by email for read-only "museum mode" sessions.
+   * - Performs NO password check: museum sessions are intentionally credential-free
+   *   and are constrained to read-only by the JWT `museum` flag + global write-block hook.
+   * - Throws `NotFoundError` if the configured demo account does not exist.
+   * - Returns a sanitized user object without the `passwordHash`.
+   */
+  async getMuseumUser(email: string) {
+    const user = await this.db.query.users.findFirst({
+      where: eq(users.email, email),
+    });
+
+    if (!user) {
+      throw new NotFoundError("Demo account");
+    }
+
+    return this.sanitizeUser(user);
+  }
+
+  /*
    * getUserById
    *
    * - Retrieves a user from the `users` table by its primary key `id` (UUID).

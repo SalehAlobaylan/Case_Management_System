@@ -16,6 +16,7 @@ declare module "@fastify/jwt" {
       email: string;
       role: string;
       orgId: number;
+      museum?: boolean;
     };
   }
 }
