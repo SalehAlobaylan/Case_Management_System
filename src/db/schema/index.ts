@@ -2,6 +2,7 @@ export * from "./organizations";
 export * from "./organization-invitations";
 export * from "./users";
 export * from "./cases";
+export * from "./case-ai-analyses";
 export * from "./regulations";
 export * from "./regulation-versions";
 export * from "./regulation-insights";

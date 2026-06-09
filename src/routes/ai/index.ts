@@ -16,6 +16,7 @@ import {
 } from "fastify";
 import { AIClientService, type ChatStreamPayload } from "../../services/ai-client.service";
 import { CaseService } from "../../services/case.service";
+import { CaseAnalysisService } from "../../services/case-analysis.service";
 import { ChatService } from "../../services/chat.service";
 import { ChatContextService } from "../../services/chat-context.service";
 import { buildAccessContext } from "../../lib/access-context";
@@ -60,6 +61,11 @@ interface ChatRequestBody {
     };
     history?: { role: string; content: string }[];
     language?: string;
+}
+
+interface AnalyzeCaseRequestBody {
+    analysisType?: "full" | "strengths" | "weaknesses" | "strategy" | "risks";
+    force?: boolean;
 }
 
 const aiRoutes: FastifyPluginAsync = async (fastify) => {
@@ -578,13 +584,13 @@ const aiRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     // -----------------------------------------------------------------------
-    // POST /api/ai/cases/:caseId/analyze — case analysis (existing)
+    // GET /api/ai/cases/:caseId/analysis — persisted case analysis state
     // -----------------------------------------------------------------------
-    fastify.post(
-        "/cases/:caseId/analyze",
+    fastify.get(
+        "/cases/:caseId/analysis",
         {
             schema: {
-                description: "Generate AI analysis of a case",
+                description: "Get persisted AI analysis state for a case",
                 tags: ["ai"],
                 security: [{ bearerAuth: [] }],
                 params: {
@@ -609,56 +615,73 @@ const aiRoutes: FastifyPluginAsync = async (fastify) => {
                 });
             }
 
-            try {
-                const access = await buildAccessContext(app.db, user);
-                const caseService = new CaseService(app.db);
-                const caseData = await caseService.getCaseById(
-                    caseIdNum,
-                    user.orgId,
-                    null,
-                    access
-                );
+            const access = await buildAccessContext(app.db, user);
+            const service = new CaseAnalysisService(app.db);
+            const state = await service.getLatestCaseAnalysis({
+                caseId: caseIdNum,
+                user,
+                access,
+                languageCode: "ar",
+            });
 
-                const aiClient = new AIClientService();
-                const raw = await aiClient.analyzeCase({
-                    title: caseData.title,
-                    description: caseData.description,
-                    caseType: caseData.caseType,
-                    status: caseData.status,
-                    courtJurisdiction: caseData.courtJurisdiction,
-                });
+            return reply.send(state);
+        }
+    );
 
-                // Transform flat AI-service shape → nested shape the frontend expects.
-                const recs = Array.isArray(raw.recommendations) && raw.recommendations.length > 0
-                    ? raw.recommendations
-                    : raw.recommendedStrategy
-                        ? [raw.recommendedStrategy]
-                        : [];
-                return reply.send({
-                    analysis: {
-                        summary: raw.summary ?? "",
-                        strengths: raw.strengths ?? [],
-                        weaknesses: raw.weaknesses ?? [],
-                        risks: raw.risks ?? [],
-                        recommendations: recs,
-                        relevantRegulations: [],
-                        suggestedStrategy: raw.recommendedStrategy ?? undefined,
+    // -----------------------------------------------------------------------
+    // POST /api/ai/cases/:caseId/analyze — persisted case analysis generation
+    // -----------------------------------------------------------------------
+    fastify.post(
+        "/cases/:caseId/analyze",
+        {
+            schema: {
+                description: "Generate AI analysis of a case",
+                tags: ["ai"],
+                security: [{ bearerAuth: [] }],
+                params: {
+                    type: "object",
+                    properties: {
+                        caseId: { type: "string" },
                     },
-                    confidence: raw.successProbability ?? 0.7,
-                    generatedAt: new Date().toISOString(),
-                });
-            } catch (error: any) {
-                if (error.message?.includes("AI_SERVICE_URL is not configured") ||
-                    error.message?.includes("fetch failed")) {
-                    return reply.status(503).send({
-                        error: {
-                            code: "SERVICE_UNAVAILABLE",
-                            message: "AI service is currently unavailable",
+                },
+                body: {
+                    type: "object",
+                    properties: {
+                        analysisType: {
+                            type: "string",
+                            enum: ["full", "strengths", "weaknesses", "strategy", "risks"],
                         },
-                    });
-                }
-                throw error;
+                        force: { type: "boolean" },
+                    },
+                },
+            } as FastifySchema,
+        },
+        async (request: FastifyRequest, reply: FastifyReply) => {
+            const { user } = request as RequestWithUser;
+            const { caseId } = request.params as { caseId: string };
+            const body = (request.body || {}) as AnalyzeCaseRequestBody;
+            const caseIdNum = parseInt(caseId, 10);
+
+            if (isNaN(caseIdNum)) {
+                return reply.status(400).send({
+                    error: {
+                        code: "VALIDATION_ERROR",
+                        message: "Invalid caseId parameter",
+                    },
+                });
             }
+
+            const access = await buildAccessContext(app.db, user);
+            const service = new CaseAnalysisService(app.db);
+            const state = await service.refreshCaseAnalysis({
+                caseId: caseIdNum,
+                user,
+                access,
+                force: Boolean(body.force),
+                languageCode: "ar",
+            });
+
+            return reply.send(state);
         }
     );
 };
