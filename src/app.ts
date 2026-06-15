@@ -46,6 +46,7 @@ import { MessagingRetryService } from "./services/messaging-retry.service";
 import integrationsRoutes from "./routes/integrations";
 import adminRoutes from "./routes/admin";
 import announcementsRoutes from "./routes/announcements";
+import waitlistRoutes from "./routes/waitlist";
 
 export function buildApp(opts = {}) {
   const app = Fastify({
@@ -141,6 +142,7 @@ export function buildApp(opts = {}) {
   app.register(caseSourcesCuratorRoutes, {
     prefix: "/api/case-sources/curator",
   });
+  app.register(waitlistRoutes, { prefix: "/api/waitlist" });
   app.register(dashboardRoutes, { prefix: "/api/dashboard" });
   app.register(documentsRoutes, { prefix: "/api/documents" });
   app.register(clientsRoutes, { prefix: "/api/clients" });

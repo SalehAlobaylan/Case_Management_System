@@ -122,15 +122,16 @@ describe("RegulationSourceService versioning decisions", () => {
     const updateWhere = jest.fn(async () => []);
     const updateSet = jest.fn(() => ({ where: updateWhere }));
     const updateMock = jest.fn(() => ({ set: updateSet }));
-    const insertValues = jest.fn(async (value: any) => {
+    const insertReturning = jest.fn(async () => [{ id: 999 }]);
+    const insertValues = jest.fn((value: any) => {
       insertedVersionRows.push(value);
-      return [];
+      return { returning: insertReturning };
     });
     const insertMock = jest.fn((table: unknown) => {
       if (table === regulationVersions) {
         return { values: insertValues };
       }
-      return { values: jest.fn(async () => []) };
+      return { values: jest.fn(() => ({ returning: insertReturning })) };
     });
 
     const db = {

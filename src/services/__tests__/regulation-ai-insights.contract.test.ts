@@ -88,6 +88,13 @@ describe("Regulation AI services contract", () => {
             contentHash: "same-hash",
             sourceMetadata: {},
           })),
+          findMany: jest.fn().mockImplementation(async () => [{
+            id: 55,
+            versionNumber: 2,
+            content: "نص النظام",
+            contentHash: "same-hash",
+            sourceMetadata: {},
+          }]),
         },
         regulationInsights: {
           findFirst: jest.fn().mockImplementation(async () => ({

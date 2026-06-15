@@ -28,6 +28,7 @@ export * from "./ai-settings";
 export * from "./chat-sessions";
 export * from "./client-portal";
 export * from "./intake";
+export * from "./waitlist";
 export * from "./automation-rules";
 export * from "./client-messages";
 export * from "./document-reviews";

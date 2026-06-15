@@ -48,6 +48,7 @@ import { AIClientService } from "../../services/ai-client.service";
 import { RegulationMonitorService } from "../../services/regulation-monitor.service";
 import { requireAdmin } from "../../lib/require-admin";
 import { registerAiIntelligenceRoutes } from "./ai-intelligence";
+import { isLoadingPlaceholder } from "../../utils/content-validation";
 
 /*
  * bucketHearing
@@ -1104,6 +1105,68 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
         entries: rows,
         nextBefore: rows.length === limit ? rows[rows.length - 1].id : null,
         actions: auditActions,
+      });
+    }
+  );
+
+  /**
+   * POST /api/admin/regulations/cleanup-invalid-versions
+   *
+   * Scans regulation_versions for loading placeholder content and removes them.
+   */
+  fastify.post(
+    "/regulations/cleanup-invalid-versions",
+    {
+      schema: {
+        description: "Remove regulation versions containing loading placeholder content",
+        tags: ["admin"],
+        security: [{ bearerAuth: [] }],
+      } as FastifySchema,
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      if (!requireAdmin(request, reply)) return;
+
+      // Fetch all regulation versions with their content
+      const allVersions = await db
+        .select({
+          id: regulationVersions.id,
+          regulationId: regulationVersions.regulationId,
+          versionNumber: regulationVersions.versionNumber,
+          content: regulationVersions.content,
+        })
+        .from(regulationVersions);
+
+      const scanned = allVersions.length;
+      const invalidVersions: {
+        id: number;
+        regulationId: number;
+        versionNumber: number;
+        contentPreview: string;
+      }[] = [];
+
+      for (const version of allVersions) {
+        const content = version.content ?? "";
+        if (isLoadingPlaceholder(content)) {
+          invalidVersions.push({
+            id: version.id,
+            regulationId: version.regulationId,
+            versionNumber: version.versionNumber,
+            contentPreview: content.slice(0, 100),
+          });
+        }
+      }
+
+      if (invalidVersions.length > 0) {
+        const invalidIds = invalidVersions.map((v) => v.id);
+        await db
+          .delete(regulationVersions)
+          .where(inArray(regulationVersions.id, invalidIds));
+      }
+
+      return reply.send({
+        cleaned: invalidVersions.length,
+        scanned,
+        deletedVersions: invalidVersions.map(({ id, ...rest }) => rest),
       });
     }
   );

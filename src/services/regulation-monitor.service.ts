@@ -11,6 +11,7 @@ import { env } from "../config/env";
 import { AIClientService } from "./ai-client.service";
 import { NotificationDeliveryService } from "./notification-delivery.service";
 import { logger } from "../utils/logger";
+import { isLoadingPlaceholder } from "../utils/content-validation";
 
 export interface RegulationMonitorRunOptions {
   regulationId?: number;
@@ -397,6 +398,17 @@ export class RegulationMonitorService {
 
     const extractedText = this.normalizeText(extraction.extracted_text || "");
     if (!extractedText) {
+      if (!dryRun) {
+        await this.markRegulationFailed(regulation, now);
+      }
+      return { changed: false, createdVersion: false, failed: true };
+    }
+
+    if (isLoadingPlaceholder(extractedText)) {
+      logger.warn(
+        { regulationId: regulation.id, sourceUrl: regulation.sourceUrl },
+        "Monitor rejected extracted content — looks like portal shell or blocked page"
+      );
       if (!dryRun) {
         await this.markRegulationFailed(regulation, now);
       }

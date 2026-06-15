@@ -253,6 +253,20 @@
       "when": 1781023200000,
       "tag": "0035_case_ai_analyses",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1781451034600,
+      "tag": "0036_fine_captain_universe",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1781468748701,
+      "tag": "0037_overjoyed_iron_patriot",
+      "breakpoints": true
     }
   ]
 }
